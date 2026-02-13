@@ -1,0 +1,10 @@
+flask
+pandas
+spacy
+pdfplumber
+python-docx
+nltk
+scikit-learn
+openpyxl
+pytesseract
+Pillow

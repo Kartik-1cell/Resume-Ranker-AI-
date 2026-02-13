@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResumeRanker AI - Batch Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .container { max-width: 1400px; margin-top: 30px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .score-badge { font-weight: bold; font-size: 1.1em; }
+        .high-score { color: #27ae60; }
+        .med-score { color: #f39c12; }
+        .low-score { color: #c0392b; }
+        .chart-box { height: 350px; width: 100%; }
+        
+        /* Selection Styles */
+        .selected-row { background-color: #d4edda !important; transition: background-color 0.3s; }
+        .form-check-input:checked { background-color: #28a745; border-color: #28a745; }
+        .form-check-input { cursor: pointer; transform: scale(1.3); }
+
+        /* JD Section Style */
+        .jd-section { background-color: #e9ecef; border-left: 5px solid #0d6efd; }
+
+        /* Progress Bar Styling */
+        #progressContainer { display: none; margin-top: 20px; }
+        .progress { height: 25px; border-radius: 15px; }
+
+        /* Modal & List Styling */
+        .modal-header { background-color: #343a40; color: white; }
+        .skill-tag { display: inline-block; background: #e9ecef; color: #333; padding: 5px 10px; border-radius: 20px; margin: 3px; font-size: 0.9em; }
+        .candidate-link { cursor: pointer; color: #0d6efd; text-decoration: none; font-weight: bold; }
+        .candidate-link:hover { text-decoration: underline; }
+        .clickable-badge { cursor: pointer; transition: transform 0.2s; }
+        .clickable-badge:hover { transform: scale(1.1); }
+        .detail-list { display: none; background: #f8f9fa; padding: 10px; border-radius: 8px; margin-top: 5px; font-size: 0.9rem; }
+        .detail-item { margin-bottom: 5px; border-bottom: 1px solid #dee2e6; padding-bottom: 5px; }
+
+        /* Comparison Modal Styles */
+        .vs-badge { font-size: 2rem; font-weight: bold; color: #dc3545; }
+        .compare-col { border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; background: white; }
+        .winner-text { color: #27ae60; font-weight: bold; }
+
+        /* NEW: Tabular Preview Styles */
+        .nav-tabs .nav-link.active { background-color: #f8f9fa; border-bottom-color: transparent; font-weight: bold; color: #0d6efd; }
+        .nav-tabs .nav-link { color: #495057; }
+        
+        .preview-container {
+            background-color: #ffffff;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            max-height: 650px; 
+            overflow-y: auto;
+        }
+
+        .resume-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .resume-table th, .resume-table td { padding: 15px; border-bottom: 1px solid #eee; vertical-align: top; }
+        .resume-table th { width: 20%; background-color: #f8f9fa; color: #495057; font-weight: bold; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.5px; border-right: 2px solid #e9ecef; }
+        .resume-table td { width: 80%; color: #333; font-family: 'Segoe UI', sans-serif; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; }
+        .resume-table tr:last-child th, .resume-table tr:last-child td { border-bottom: none; }
+
+        mark.highlight { background-color: #fff3cd; color: #856404; padding: 2px 5px; border-radius: 4px; border-bottom: 2px solid #ffeeba; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">🚀 ResumeRanker AI <span class="badge bg-primary fs-6 align-middle">Batch Mode</span></h2>
+            <p class="text-muted mb-0">Automated Screening, Name Detection & Skill Analytics</p>
+        </div>
+        <div>
+            <a href="/custom" class="btn btn-outline-primary me-2">Custom Requirements Mode</a>
+        </div>
+    </div>
+
+    <div class="card p-4 jd-section mb-3">
+        <h5 class="fw-bold text-primary">📄 Match with Job Description (Optional)</h5>
+        <p class="text-muted small">Upload a JD (PDF/Docx) to prioritize candidates who match the specific job requirements.</p>
+        <input type="file" class="form-control" id="jdInput" accept=".pdf,.docx,.doc,.txt">
+    </div>
+
+    <div class="card p-4">
+        <h5 class="mb-3">📂 Batch Upload (Unlimited Files)</h5>
+        <div class="input-group input-group-lg">
+            <input type="file" class="form-control" id="fileInput" multiple accept=".pdf,.docx,.doc,.jpg,.png">
+            <button class="btn btn-primary px-5 fw-bold" id="startBtn" onclick="uploadFiles()">START ANALYSIS</button>
+        </div>
+        
+        <div id="progressContainer">
+            <p class="text-muted mb-1">Processing Candidates... <span id="progressText">0/0</span></p>
+            <div class="progress">
+                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsArea" style="display:none;">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">📊 Batch Skill Distribution</h6>
+                    <div class="chart-box"><canvas id="skillChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">🎯 Candidate Quality Split</h6>
+                    <div class="chart-box"><canvas id="qualityChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">🏆 Candidate Leaderboard</h4>
+                <div>
+                    <span id="selectedCount" class="me-3 fw-bold text-success" style="display:none;">0 Selected</span>
+                    <button id="compareBtn" class="btn btn-warning text-dark me-2" onclick="compareCandidates()" style="display:none;">⚔️ Compare (2)</button>
+                    <button id="sendEmailBtn" class="btn btn-primary" onclick="sendEmails()" style="display:none;">📧 Send Interview Invites</button>
+                    <button class="btn btn-success ms-2" onclick="downloadReport()">⬇ Download Report</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 5%;">Select</th>
+                            <th>Rank</th>
+                            <th>Score</th>
+                            <th>Candidate Name</th>
+                            <th>Email / Contact</th>
+                            <th>Key Skills Detected</th>
+                            <th>Experience Stats</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="candidateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">👤 Candidate Profile</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <ul class="nav nav-tabs nav-fill px-3 pt-3" id="myTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="report-tab" data-bs-toggle="tab" data-bs-target="#report-pane" type="button" role="tab">📊 Report Card</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab">📑 Structured Resume</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content p-4" id="myTabContent">
+                    <div class="tab-pane fade show active" id="report-pane" role="tabpanel">
+                        <div class="row">
+                            <div class="col-md-6 border-end">
+                                <h3 id="modalName" class="fw-bold">Name</h3>
+                                <p id="modalEmail" class="text-muted mb-1">Email</p>
+                                <p id="modalPhone" class="text-muted">Phone</p>
+                                <h2 id="modalScore" class="display-4 fw-bold text-primary">0</h2>
+                                <span class="text-muted">AI Relevance Score</span>
+                                <div class="mt-4" style="height: 250px;">
+                                    <canvas id="modalRadarChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">🛠 Detected Skills</h6>
+                                <div id="modalSkills" class="mb-4"></div>
+                                <h6 class="fw-bold">📄 Profile Breakdown</h6>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('internshipList')">
+                                            <span>Internships Detected</span>
+                                            <span id="modalInternships" class="badge bg-primary rounded-pill">0</span>
+                                        </div>
+                                        <div id="internshipList" class="detail-list"></div>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('projectList')">
+                                            <span>Projects Detected</span>
+                                            <span id="modalProjects" class="badge bg-primary rounded-pill">0</span>
+                                        </div>
+                                        <div id="projectList" class="detail-list"></div>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('questionList')">
+                                            <span>🤖 AI Interview Questions</span>
+                                            <span class="badge bg-warning text-dark rounded-pill">View</span>
+                                        </div>
+                                        <div id="questionList" class="detail-list" style="background-color: #fff3cd;"></div>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        CGPA Extracted <span id="modalCGPA" class="fw-bold">0.0</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="preview-pane" role="tabpanel">
+                        <div class="preview-container">
+                            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                                <h5 class="fw-bold mb-0 text-primary">📑 Structured Data View</h5>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="toggleRawText()">Toggle Raw Text</button>
+                            </div>
+                            <div id="resumeTableView"></div>
+                            <div id="resumeRawView" style="display:none; white-space: pre-wrap; font-family: monospace; font-size: 0.9em; color: #555;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="compareModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content bg-light">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">⚔️ Candidate Face-Off</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row align-items-center">
+                    <div class="col-md-5"><div class="compare-col shadow-sm" id="compA"></div></div>
+                    <div class="col-md-2 text-center"><span class="vs-badge">VS</span></div>
+                    <div class="col-md-5"><div class="compare-col shadow-sm" id="compB"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    let skillChartInstance = null;
+    let qualityChartInstance = null;
+    let modalRadarInstance = null;
+    let currentData = [];
+    let selectedCandidates = new Set();
+    
+    async function uploadFiles() {
+        const input = document.getElementById('fileInput');
+        const jdInput = document.getElementById('jdInput'); 
+        
+        const files = Array.from(input.files);
+        const jdFile = jdInput.files[0]; 
+
+        if (files.length === 0) { alert("Please select files first!"); return; }
+
+        currentData = [];
+        selectedCandidates.clear();
+        updateSelectionUI();
+        document.getElementById('tableBody').innerHTML = '';
+        document.getElementById('resultsArea').style.display = 'none';
+        document.getElementById('progressContainer').style.display = 'block';
+        document.getElementById('startBtn').disabled = true;
+
+        const BATCH_SIZE = 5; 
+        let processedCount = 0;
+        
+        for (let i = 0; i < files.length; i += BATCH_SIZE) {
+            const chunk = files.slice(i, i + BATCH_SIZE);
+            const formData = new FormData();
+            
+            chunk.forEach(file => formData.append('files', file));
+            if (jdFile) formData.append('jd_file', jdFile);
+            
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    currentData = [...currentData, ...result.data];
+                    updateTable();
+                    updateCharts();
+                    document.getElementById('resultsArea').style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Batch error:", error);
+            }
+
+            processedCount += chunk.length;
+            const percentage = Math.round((processedCount / files.length) * 100);
+            document.getElementById('progressBar').style.width = percentage + "%";
+            document.getElementById('progressText').innerText = `${Math.min(processedCount, files.length)}/${files.length}`;
+        }
+
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('progressBar').classList.remove('progress-bar-animated');
+        document.getElementById('progressBar').innerText = "Analysis Complete";
+    }
+
+    function toggleSelection(index, checkbox) {
+        const row = document.getElementById(`row-${index}`);
+        if (checkbox.checked) {
+            row.classList.add('selected-row');
+            selectedCandidates.add(index);
+        } else {
+            row.classList.remove('selected-row');
+            selectedCandidates.delete(index);
+        }
+        updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+        const count = selectedCandidates.size;
+        const countSpan = document.getElementById('selectedCount');
+        const emailBtn = document.getElementById('sendEmailBtn');
+        const compareBtn = document.getElementById('compareBtn');
+        
+        countSpan.style.display = count > 0 ? 'inline' : 'none';
+        countSpan.innerText = `${count} Selected`;
+        emailBtn.style.display = count > 0 ? 'inline-block' : 'none';
+        compareBtn.style.display = count === 2 ? 'inline-block' : 'none';
+    }
+
+    function compareCandidates() {
+        const indices = Array.from(selectedCandidates);
+        if (indices.length !== 2) return;
+
+        const c1 = currentData[indices[0]];
+        const c2 = currentData[indices[1]];
+
+        const renderCard = (c, isWinner) => `
+            <h3 class="text-center ${isWinner ? 'winner-text' : ''}">${c.name}</h3>
+            <p class="text-center text-muted small">${c.email}</p>
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="fw-bold">Total Score</span>
+                <span class="badge ${isWinner ? 'bg-success' : 'bg-secondary'} fs-5">${c.score}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Internships</span>
+                <span class="fw-bold">${c.details.internships}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Projects</span>
+                <span class="fw-bold">${c.details.projects}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>CGPA</span>
+                <span class="fw-bold">${c.details.cgpa}</span>
+            </div>
+            <div class="mb-2">
+                <span class="fw-bold">Top Skills:</span><br>
+                ${c.skills.slice(0, 5).map(s => `<span class="badge bg-light text-dark border me-1">${s}</span>`).join('')}
+            </div>
+            ${c.github_stats ? `<div class="alert alert-info py-1 mt-3"><small>🐙 GitHub: ${c.github_stats.repos} Repos</small></div>` : ''}
+            ${c.linkedin_data ? `<div class="alert alert-primary py-1 mt-2"><small>🔵 LinkedIn: <a href="${c.linkedin_data.url}" target="_blank">View Profile</a></small></div>` : ''}
+        `;
+
+        document.getElementById('compA').innerHTML = renderCard(c1, c1.score >= c2.score);
+        document.getElementById('compB').innerHTML = renderCard(c2, c2.score > c1.score);
+
+        new bootstrap.Modal(document.getElementById('compareModal')).show();
+    }
+
+    async function sendEmails() {
+        const recipients = Array.from(selectedCandidates).map(idx => ({
+            name: currentData[idx].name,
+            email: currentData[idx].email
+        }));
+
+        if(!confirm(`Send emails to ${recipients.length} candidates?`)) return;
+
+        const btn = document.getElementById('sendEmailBtn');
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = "Sending...";
+
+        try {
+            const response = await fetch('/send_emails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ candidates: recipients })
+            });
+            const result = await response.json();
+            if(result.status === 'success') {
+                alert(`Successfully sent ${result.sent_count} emails!`);
+            } else {
+                alert("Error sending emails: " + result.message);
+            }
+        } catch (e) {
+            alert("Failed to connect.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = originalText;
+        }
+    }
+
+    function updateTable() {
+        const tbody = document.getElementById('tableBody');
+        currentData.sort((a, b) => b.score - a.score);
+        tbody.innerHTML = ''; 
+        currentData.forEach((c, index) => {
+            c.rank = index + 1;
+            let scoreClass = c.score > 70 ? 'high-score' : (c.score > 40 ? 'med-score' : 'low-score');
+            let displayName = c.name !== "Unknown Candidate" ? c.name : c.filename;
+            let isChecked = selectedCandidates.has(index) ? 'checked' : '';
+            let rowClass = selectedCandidates.has(index) ? 'selected-row' : '';
+            
+            // Badges
+            let gitBadge = '';
+            if (c.github_stats) {
+                if (c.github_stats.repos > 20) {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-danger text-decoration-none me-1" title="${c.github_stats.repos} Repos">🔥 Active Coder</a>`;
+                } else {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-dark text-decoration-none me-1" title="${c.github_stats.repos} Repos">🐙 GitHub</a>`;
+                }
+            }
+
+            let linkedinBadge = '';
+            if (c.linkedin_data) {
+                linkedinBadge = `<a href="${c.linkedin_data.url}" target="_blank" class="badge bg-primary text-decoration-none">🔵 LinkedIn</a>`;
+            }
+
+            const row = `
+                <tr id="row-${index}" class="${rowClass}">
+                    <td class="text-center">
+                        <input class="form-check-input" type="checkbox" onchange="toggleSelection(${index}, this)" ${isChecked}>
+                    </td>
+                    <td><span class="badge bg-dark">#${c.rank}</span></td>
+                    <td class="score-badge ${scoreClass}">${c.score}</td>
+                    <td>
+                        <a onclick="openModal(${index})" class="candidate-link">${displayName}</a>
+                        <div class="mt-1">${gitBadge}${linkedinBadge}</div>
+                        <small class="text-muted" style="font-size:0.75em">${c.filename}</small>
+                    </td>
+                    <td><small>${c.email}</small><br><small class="text-muted">${c.phone}</small></td>
+                    <td><small>${c.skills.slice(0, 5).join(", ")}</small></td>
+                    <td>
+                        <span class="badge bg-light text-dark border">Interns: ${c.details.internships}</span>
+                        <span class="badge bg-light text-dark border">Projs: ${c.details.projects}</span>
+                    </td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    function updateCharts() {
+        const allSkills = currentData.flatMap(d => d.skills);
+        const skillCounts = {};
+        allSkills.forEach(s => { skillCounts[s] = (skillCounts[s] || 0) + 1; });
+        const sortedSkills = Object.entries(skillCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        
+        if (skillChartInstance) skillChartInstance.destroy();
+        skillChartInstance = new Chart(document.getElementById('skillChart'), {
+            type: 'bar',
+            data: {
+                labels: sortedSkills.map(s => s[0]),
+                datasets: [{ label: 'Candidates', data: sortedSkills.map(s => s[1]), backgroundColor: 'rgba(54, 162, 235, 0.7)' }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+
+        let high = currentData.filter(d => d.score > 70).length;
+        let med = currentData.filter(d => d.score > 40 && d.score <= 70).length;
+        let low = currentData.filter(d => d.score <= 40).length;
+
+        if (qualityChartInstance) qualityChartInstance.destroy();
+        qualityChartInstance = new Chart(document.getElementById('qualityChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['High (>70)', 'Mid (40-70)', 'Low (<40)'],
+                datasets: [{ data: [high, med, low], backgroundColor: ['#27ae60', '#f39c12', '#c0392b'] }]
+            },
+            options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function applyHighlight(text, skills) {
+        if (!text) return "";
+        let highlighted = text;
+        if (skills && skills.length > 0) {
+            const sortedSkills = [...skills].sort((a, b) => b.length - a.length);
+            const escapedSkills = sortedSkills.map(s => s.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+            const pattern = new RegExp(`\\b(${escapedSkills.join('|')})\\b`, 'gi');
+            highlighted = highlighted.replace(pattern, '<mark class="highlight">$1</mark>');
+        }
+        return highlighted;
+    }
+
+    function openModal(index) {
+        const c = currentData[index];
+        document.getElementById('modalName').innerText = c.name;
+        document.getElementById('modalEmail').innerText = c.email;
+        document.getElementById('modalPhone').innerText = c.phone;
+        document.getElementById('modalScore').innerText = c.score;
+        document.getElementById('modalInternships').innerText = c.details.internships;
+        document.getElementById('modalProjects').innerText = c.details.projects;
+        document.getElementById('modalCGPA').innerText = c.details.cgpa;
+
+        const skillContainer = document.getElementById('modalSkills');
+        skillContainer.innerHTML = c.skills.length ? c.skills.map(s => `<span class="skill-tag">${s}</span>`).join('') : '<span class="text-muted">No specific skills detected.</span>';
+
+        renderList('internshipList', c.internship_list, 'Certificate/Link');
+        renderList('projectList', c.project_list, 'Project Link');
+
+        const qList = document.getElementById('questionList');
+        qList.style.display = 'none'; 
+        if (c.interview_questions && c.interview_questions.length > 0) {
+            qList.innerHTML = c.interview_questions.map((q, i) => `
+                <div class="detail-item"><strong>Q${i+1}:</strong> ${q}</div>
+            `).join('');
+        } else {
+            qList.innerHTML = '<div class="text-muted p-2">No specific questions generated.</div>';
+        }
+
+        const tableView = document.getElementById('resumeTableView');
+        const rawView = document.getElementById('resumeRawView');
+        
+        rawView.innerHTML = applyHighlight(c.full_text, c.skills);
+
+        let tableHtml = '<table class="resume-table">';
+        let hasSections = false;
+        
+        const sectionOrder = ['experience', 'education', 'projects', 'skills', 'achievements'];
+        
+        if (c.sections) {
+            sectionOrder.forEach(key => {
+                if (c.sections[key]) {
+                    hasSections = true;
+                    const title = key.charAt(0).toUpperCase() + key.slice(1);
+                    const content = applyHighlight(c.sections[key], c.skills);
+                    tableHtml += `<tr><th>${title}</th><td>${content}</td></tr>`;
+                }
+            });
+        }
+
+        if (!hasSections) {
+            tableHtml = `<div class="alert alert-warning">⚠️ No structured sections detected. Switching to Raw Text view.</div>`;
+            rawView.style.display = 'block';
+        } else {
+            tableHtml += '</table>';
+        }
+        tableView.innerHTML = tableHtml;
+
+        if (modalRadarInstance) modalRadarInstance.destroy();
+        const ctx = document.getElementById('modalRadarChart').getContext('2d');
+        modalRadarInstance = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['Internships', 'Projects', 'Skills', 'CGPA', 'Achievements'],
+                datasets: [{
+                    label: 'Profile',
+                    data: [Math.min(c.details.internships*20, 100), Math.min(c.details.projects*15, 100), Math.min(c.skills.length*5, 100), Math.min(c.details.cgpa*10, 100), 50],
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: '#0d6efd'
+                }]
+            },
+            options: { scales: { r: { suggestedMax: 100 } }, plugins: { legend: { display: false } }, maintainAspectRatio: false }
+        });
+
+        const firstTabEl = document.querySelector('#myTab li:first-child button')
+        const firstTab = new bootstrap.Tab(firstTabEl)
+        firstTab.show()
+
+        new bootstrap.Modal(document.getElementById('candidateModal')).show();
+    }
+
+    function toggleRawText() {
+        const table = document.getElementById('resumeTableView');
+        const raw = document.getElementById('resumeRawView');
+        if (raw.style.display === 'none') {
+            raw.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            raw.style.display = 'none';
+            table.style.display = 'block';
+        }
+    }
+
+    function renderList(elementId, list, linkText) {
+        const el = document.getElementById(elementId);
+        el.style.display = 'none';
+        if(list && list.length > 0) {
+            el.innerHTML = list.map(item => `
+                <div class="detail-item">
+                    <strong>${item.title}</strong>
+                    ${item.link ? `<br><a href="${item.link}" target="_blank" class="text-primary text-decoration-none">🔗 ${linkText}</a>` : ''}
+                </div>
+            `).join('');
+        } else {
+            el.innerHTML = '<div class="text-muted fst-italic p-2">No details extracted.</div>';
+        }
+    }
+
+    function toggleDetails(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+    }
+
+    async function downloadReport() {
+        if (!currentData.length) return;
+        const response = await fetch('/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: currentData })
+        });
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = "Resume_Analysis_Report.xlsx";
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResumeRanker AI - Batch Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .container { max-width: 1400px; margin-top: 30px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .score-badge { font-weight: bold; font-size: 1.1em; }
+        .high-score { color: #27ae60; }
+        .med-score { color: #f39c12; }
+        .low-score { color: #c0392b; }
+        .chart-box { height: 350px; width: 100%; }
+        
+        /* Selection Styles */
+        .selected-row { background-color: #d4edda !important; transition: background-color 0.3s; }
+        .form-check-input:checked { background-color: #28a745; border-color: #28a745; }
+        .form-check-input { cursor: pointer; transform: scale(1.3); }
+
+        /* JD Section Style */
+        .jd-section { background-color: #e9ecef; border-left: 5px solid #0d6efd; }
+
+        /* Progress Bar Styling */
+        #progressContainer { display: none; margin-top: 20px; }
+        .progress { height: 25px; border-radius: 15px; }
+
+        /* Modal & List Styling */
+        .modal-header { background-color: #343a40; color: white; }
+        .skill-tag { display: inline-block; background: #e9ecef; color: #333; padding: 5px 10px; border-radius: 20px; margin: 3px; font-size: 0.9em; }
+        .candidate-link { cursor: pointer; color: #0d6efd; text-decoration: none; font-weight: bold; }
+        .candidate-link:hover { text-decoration: underline; }
+        .clickable-badge { cursor: pointer; transition: transform 0.2s; }
+        .clickable-badge:hover { transform: scale(1.1); }
+        .detail-list { display: none; background: #f8f9fa; padding: 10px; border-radius: 8px; margin-top: 5px; font-size: 0.9rem; }
+        .detail-item { margin-bottom: 5px; border-bottom: 1px solid #dee2e6; padding-bottom: 5px; }
+
+        /* Comparison Modal Styles */
+        .vs-badge { font-size: 2rem; font-weight: bold; color: #dc3545; }
+        .compare-col { border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; background: white; }
+        .winner-text { color: #27ae60; font-weight: bold; }
+
+        /* NEW: Tabular Preview Styles */
+        .nav-tabs .nav-link.active { background-color: #f8f9fa; border-bottom-color: transparent; font-weight: bold; color: #0d6efd; }
+        .nav-tabs .nav-link { color: #495057; }
+        
+        .preview-container {
+            background-color: #ffffff;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            max-height: 650px; 
+            overflow-y: auto;
+        }
+
+        /* Resume Table Styles */
+        .resume-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .resume-table th, .resume-table td { padding: 15px; border-bottom: 1px solid #eee; vertical-align: top; }
+        .resume-table th { width: 20%; background-color: #f8f9fa; color: #495057; font-weight: bold; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.5px; border-right: 2px solid #e9ecef; }
+        .resume-table td { width: 80%; color: #333; font-family: 'Segoe UI', sans-serif; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; }
+        .resume-table tr:last-child th, .resume-table tr:last-child td { border-bottom: none; }
+
+        /* Highlight Style */
+        mark.highlight { 
+            background-color: #fff3cd; 
+            color: #856404;
+            padding: 2px 5px;
+            border-radius: 4px;
+            border-bottom: 2px solid #ffeeba;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">🚀 ResumeRanker AI <span class="badge bg-primary fs-6 align-middle">Batch Mode</span></h2>
+            <p class="text-muted mb-0">Automated Screening, Name Detection & Skill Analytics</p>
+        </div>
+        <div>
+            <a href="/custom" class="btn btn-outline-primary me-2">Custom Requirements Mode</a>
+        </div>
+    </div>
+
+    <div class="card p-4 jd-section mb-3">
+        <h5 class="fw-bold text-primary">📄 Match with Job Description (Optional)</h5>
+        <p class="text-muted small">Upload a JD (PDF/Docx) to prioritize candidates who match the specific job requirements.</p>
+        <input type="file" class="form-control" id="jdInput" accept=".pdf,.docx,.doc,.txt">
+    </div>
+
+    <div class="card p-4">
+        <h5 class="mb-3">📂 Batch Upload (Unlimited Files)</h5>
+        <div class="input-group input-group-lg">
+            <input type="file" class="form-control" id="fileInput" multiple accept=".pdf,.docx,.doc,.jpg,.png">
+            <button class="btn btn-primary px-5 fw-bold" id="startBtn" onclick="uploadFiles()">START ANALYSIS</button>
+        </div>
+        
+        <div id="progressContainer">
+            <p class="text-muted mb-1">Processing Candidates... <span id="progressText">0/0</span></p>
+            <div class="progress">
+                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsArea" style="display:none;">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">📊 Batch Skill Distribution</h6>
+                    <div class="chart-box"><canvas id="skillChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">🎯 Candidate Quality Split</h6>
+                    <div class="chart-box"><canvas id="qualityChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">🏆 Candidate Leaderboard</h4>
+                <div>
+                    <span id="selectedCount" class="me-3 fw-bold text-success" style="display:none;">0 Selected</span>
+                    <button id="compareBtn" class="btn btn-warning text-dark me-2" onclick="compareCandidates()" style="display:none;">⚔️ Compare (2)</button>
+                    <button id="sendEmailBtn" class="btn btn-primary" onclick="sendEmails()" style="display:none;">📧 Send Interview Invites</button>
+                    <button class="btn btn-success ms-2" onclick="downloadReport()">⬇ Download Report</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 5%;">Select</th>
+                            <th>Rank</th>
+                            <th>Score</th>
+                            <th>Candidate Name</th>
+                            <th>Email / Contact</th>
+                            <th>Key Skills Detected</th>
+                            <th>Experience Stats</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="candidateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">👤 Candidate Profile</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <ul class="nav nav-tabs nav-fill px-3 pt-3" id="myTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="report-tab" data-bs-toggle="tab" data-bs-target="#report-pane" type="button" role="tab">📊 Report Card</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab">📑 Structured Resume</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content p-4" id="myTabContent">
+                    <div class="tab-pane fade show active" id="report-pane" role="tabpanel">
+                        <div class="row">
+                            <div class="col-md-6 border-end">
+                                <h3 id="modalName" class="fw-bold">Name</h3>
+                                <p id="modalEmail" class="text-muted mb-1">Email</p>
+                                <p id="modalPhone" class="text-muted">Phone</p>
+                                <h2 id="modalScore" class="display-4 fw-bold text-primary">0</h2>
+                                <span class="text-muted">AI Relevance Score</span>
+                                <div class="mt-4" style="height: 250px;">
+                                    <canvas id="modalRadarChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">🛠 Detected Skills</h6>
+                                <div id="modalSkills" class="mb-4"></div>
+                                <h6 class="fw-bold">📄 Profile Breakdown</h6>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('internshipList')">
+                                            <span>Internships Detected</span>
+                                            <span id="modalInternships" class="badge bg-primary rounded-pill">0</span>
+                                        </div>
+                                        <div id="internshipList" class="detail-list"></div>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('projectList')">
+                                            <span>Projects Detected</span>
+                                            <span id="modalProjects" class="badge bg-primary rounded-pill">0</span>
+                                        </div>
+                                        <div id="projectList" class="detail-list"></div>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('questionList')">
+                                            <span>🤖 AI Interview Questions</span>
+                                            <span class="badge bg-warning text-dark rounded-pill">View</span>
+                                        </div>
+                                        <div id="questionList" class="detail-list" style="background-color: #fff3cd;"></div>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        CGPA Extracted <span id="modalCGPA" class="fw-bold">0.0</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-pane fade" id="preview-pane" role="tabpanel">
+                        <div class="preview-container">
+                            <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                                <h5 class="fw-bold mb-0 text-primary">📑 Structured Data View</h5>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="toggleRawText()">Toggle Raw Text</button>
+                            </div>
+                            <div id="resumeTableView"></div>
+                            <div id="resumeRawView" style="display:none; white-space: pre-wrap; font-family: monospace; font-size: 0.9em; color: #555;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="compareModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content bg-light">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">⚔️ Candidate Face-Off</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row align-items-center">
+                    <div class="col-md-5"><div class="compare-col shadow-sm" id="compA"></div></div>
+                    <div class="col-md-2 text-center"><span class="vs-badge">VS</span></div>
+                    <div class="col-md-5"><div class="compare-col shadow-sm" id="compB"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    let skillChartInstance = null;
+    let qualityChartInstance = null;
+    let modalRadarInstance = null;
+    let currentData = [];
+    let selectedCandidates = new Set();
+    
+    async function uploadFiles() {
+        const input = document.getElementById('fileInput');
+        const jdInput = document.getElementById('jdInput'); 
+        
+        const files = Array.from(input.files);
+        const jdFile = jdInput.files[0]; 
+
+        if (files.length === 0) { alert("Please select files first!"); return; }
+
+        currentData = [];
+        selectedCandidates.clear();
+        updateSelectionUI();
+        document.getElementById('tableBody').innerHTML = '';
+        document.getElementById('resultsArea').style.display = 'none';
+        document.getElementById('progressContainer').style.display = 'block';
+        document.getElementById('startBtn').disabled = true;
+
+        const BATCH_SIZE = 5; 
+        let processedCount = 0;
+        
+        for (let i = 0; i < files.length; i += BATCH_SIZE) {
+            const chunk = files.slice(i, i + BATCH_SIZE);
+            const formData = new FormData();
+            
+            chunk.forEach(file => formData.append('files', file));
+            if (jdFile) formData.append('jd_file', jdFile);
+            
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    currentData = [...currentData, ...result.data];
+                    updateTable();
+                    updateCharts();
+                    document.getElementById('resultsArea').style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Batch error:", error);
+            }
+
+            processedCount += chunk.length;
+            const percentage = Math.round((processedCount / files.length) * 100);
+            document.getElementById('progressBar').style.width = percentage + "%";
+            document.getElementById('progressText').innerText = `${Math.min(processedCount, files.length)}/${files.length}`;
+        }
+
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('progressBar').classList.remove('progress-bar-animated');
+        document.getElementById('progressBar').innerText = "Analysis Complete";
+    }
+
+    function toggleSelection(index, checkbox) {
+        const row = document.getElementById(`row-${index}`);
+        if (checkbox.checked) {
+            row.classList.add('selected-row');
+            selectedCandidates.add(index);
+        } else {
+            row.classList.remove('selected-row');
+            selectedCandidates.delete(index);
+        }
+        updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+        const count = selectedCandidates.size;
+        const countSpan = document.getElementById('selectedCount');
+        const emailBtn = document.getElementById('sendEmailBtn');
+        const compareBtn = document.getElementById('compareBtn');
+        
+        countSpan.style.display = count > 0 ? 'inline' : 'none';
+        countSpan.innerText = `${count} Selected`;
+        emailBtn.style.display = count > 0 ? 'inline-block' : 'none';
+        compareBtn.style.display = count === 2 ? 'inline-block' : 'none';
+    }
+
+    function compareCandidates() {
+        const indices = Array.from(selectedCandidates);
+        if (indices.length !== 2) return;
+
+        const c1 = currentData[indices[0]];
+        const c2 = currentData[indices[1]];
+
+        const renderCard = (c, isWinner) => `
+            <h3 class="text-center ${isWinner ? 'winner-text' : ''}">${c.name}</h3>
+            <p class="text-center text-muted small">${c.email}</p>
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="fw-bold">Total Score</span>
+                <span class="badge ${isWinner ? 'bg-success' : 'bg-secondary'} fs-5">${c.score}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Internships</span>
+                <span class="fw-bold">${c.details.internships}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Projects</span>
+                <span class="fw-bold">${c.details.projects}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>CGPA</span>
+                <span class="fw-bold">${c.details.cgpa}</span>
+            </div>
+            <div class="mb-2">
+                <span class="fw-bold">Top Skills:</span><br>
+                ${c.skills.slice(0, 5).map(s => `<span class="badge bg-light text-dark border me-1">${s}</span>`).join('')}
+            </div>
+            ${c.github_stats ? `<div class="alert alert-info py-1 mt-3"><small>🐙 GitHub: ${c.github_stats.repos} Repos</small></div>` : ''}
+        `;
+
+        document.getElementById('compA').innerHTML = renderCard(c1, c1.score >= c2.score);
+        document.getElementById('compB').innerHTML = renderCard(c2, c2.score > c1.score);
+
+        new bootstrap.Modal(document.getElementById('compareModal')).show();
+    }
+
+    async function sendEmails() {
+        const recipients = Array.from(selectedCandidates).map(idx => ({
+            name: currentData[idx].name,
+            email: currentData[idx].email
+        }));
+
+        if(!confirm(`Send emails to ${recipients.length} candidates?`)) return;
+
+        const btn = document.getElementById('sendEmailBtn');
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = "Sending...";
+
+        try {
+            const response = await fetch('/send_emails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ candidates: recipients })
+            });
+            const result = await response.json();
+            if(result.status === 'success') {
+                alert(`Successfully sent ${result.sent_count} emails!`);
+            } else {
+                alert("Error sending emails: " + result.message);
+            }
+        } catch (e) {
+            alert("Failed to connect.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = originalText;
+        }
+    }
+
+    function updateTable() {
+        const tbody = document.getElementById('tableBody');
+        currentData.sort((a, b) => b.score - a.score);
+        tbody.innerHTML = ''; 
+        currentData.forEach((c, index) => {
+            c.rank = index + 1;
+            let scoreClass = c.score > 70 ? 'high-score' : (c.score > 40 ? 'med-score' : 'low-score');
+            let displayName = c.name !== "Unknown Candidate" ? c.name : c.filename;
+            let isChecked = selectedCandidates.has(index) ? 'checked' : '';
+            let rowClass = selectedCandidates.has(index) ? 'selected-row' : '';
+            
+            let gitBadge = '';
+            if (c.github_stats) {
+                if (c.github_stats.repos > 20) {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-danger text-decoration-none" title="${c.github_stats.repos} Repos">🔥 Active Coder</a>`;
+                } else {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-dark text-decoration-none" title="${c.github_stats.repos} Repos">🐙 GitHub</a>`;
+                }
+            }
+
+            const row = `
+                <tr id="row-${index}" class="${rowClass}">
+                    <td class="text-center">
+                        <input class="form-check-input" type="checkbox" onchange="toggleSelection(${index}, this)" ${isChecked}>
+                    </td>
+                    <td><span class="badge bg-dark">#${c.rank}</span></td>
+                    <td class="score-badge ${scoreClass}">${c.score}</td>
+                    <td>
+                        <a onclick="openModal(${index})" class="candidate-link">${displayName}</a>
+                        ${gitBadge}
+                        <br><small class="text-muted" style="font-size:0.75em">${c.filename}</small>
+                    </td>
+                    <td><small>${c.email}</small><br><small class="text-muted">${c.phone}</small></td>
+                    <td><small>${c.skills.slice(0, 5).join(", ")}</small></td>
+                    <td>
+                        <span class="badge bg-light text-dark border">Interns: ${c.details.internships}</span>
+                        <span class="badge bg-light text-dark border">Projs: ${c.details.projects}</span>
+                    </td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    function updateCharts() {
+        const allSkills = currentData.flatMap(d => d.skills);
+        const skillCounts = {};
+        allSkills.forEach(s => { skillCounts[s] = (skillCounts[s] || 0) + 1; });
+        const sortedSkills = Object.entries(skillCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        
+        if (skillChartInstance) skillChartInstance.destroy();
+        skillChartInstance = new Chart(document.getElementById('skillChart'), {
+            type: 'bar',
+            data: {
+                labels: sortedSkills.map(s => s[0]),
+                datasets: [{ label: 'Candidates', data: sortedSkills.map(s => s[1]), backgroundColor: 'rgba(54, 162, 235, 0.7)' }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+
+        let high = currentData.filter(d => d.score > 70).length;
+        let med = currentData.filter(d => d.score > 40 && d.score <= 70).length;
+        let low = currentData.filter(d => d.score <= 40).length;
+
+        if (qualityChartInstance) qualityChartInstance.destroy();
+        qualityChartInstance = new Chart(document.getElementById('qualityChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['High (>70)', 'Mid (40-70)', 'Low (<40)'],
+                datasets: [{ data: [high, med, low], backgroundColor: ['#27ae60', '#f39c12', '#c0392b'] }]
+            },
+            options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function applyHighlight(text, skills) {
+        if (!text) return "";
+        let highlighted = text;
+        if (skills && skills.length > 0) {
+            const sortedSkills = [...skills].sort((a, b) => b.length - a.length);
+            const escapedSkills = sortedSkills.map(s => s.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
+            const pattern = new RegExp(`\\b(${escapedSkills.join('|')})\\b`, 'gi');
+            highlighted = highlighted.replace(pattern, '<mark class="highlight">$1</mark>');
+        }
+        return highlighted;
+    }
+
+    function openModal(index) {
+        const c = currentData[index];
+        document.getElementById('modalName').innerText = c.name;
+        document.getElementById('modalEmail').innerText = c.email;
+        document.getElementById('modalPhone').innerText = c.phone;
+        document.getElementById('modalScore').innerText = c.score;
+        document.getElementById('modalInternships').innerText = c.details.internships;
+        document.getElementById('modalProjects').innerText = c.details.projects;
+        document.getElementById('modalCGPA').innerText = c.details.cgpa;
+
+        const skillContainer = document.getElementById('modalSkills');
+        skillContainer.innerHTML = c.skills.length ? c.skills.map(s => `<span class="skill-tag">${s}</span>`).join('') : '<span class="text-muted">No specific skills detected.</span>';
+
+        renderList('internshipList', c.internship_list, 'Certificate/Link');
+        renderList('projectList', c.project_list, 'Project Link');
+
+        const qList = document.getElementById('questionList');
+        qList.style.display = 'none'; 
+        if (c.interview_questions && c.interview_questions.length > 0) {
+            qList.innerHTML = c.interview_questions.map((q, i) => `
+                <div class="detail-item"><strong>Q${i+1}:</strong> ${q}</div>
+            `).join('');
+        } else {
+            qList.innerHTML = '<div class="text-muted p-2">No specific questions generated.</div>';
+        }
+
+        // --- NEW: Generate Tabular Table ---
+        const tableView = document.getElementById('resumeTableView');
+        const rawView = document.getElementById('resumeRawView');
+        
+        // 1. Raw Text with Highlights (Fallback)
+        rawView.innerHTML = applyHighlight(c.full_text, c.skills);
+
+        // 2. Structured Table Generation
+        let tableHtml = '<table class="resume-table">';
+        let hasSections = false;
+        
+        // Define order of sections to show
+        const sectionOrder = ['experience', 'education', 'projects', 'skills', 'achievements'];
+        
+        if (c.sections) {
+            sectionOrder.forEach(key => {
+                if (c.sections[key]) {
+                    hasSections = true;
+                    // Capitalize first letter
+                    const title = key.charAt(0).toUpperCase() + key.slice(1);
+                    const content = applyHighlight(c.sections[key], c.skills);
+                    tableHtml += `<tr><th>${title}</th><td>${content}</td></tr>`;
+                }
+            });
+        }
+
+        if (!hasSections) {
+            tableHtml = `<div class="alert alert-warning">⚠️ No structured sections detected. Switching to Raw Text view.</div>`;
+            rawView.style.display = 'block';
+        } else {
+            tableHtml += '</table>';
+        }
+        tableView.innerHTML = tableHtml;
+
+
+        if (modalRadarInstance) modalRadarInstance.destroy();
+        const ctx = document.getElementById('modalRadarChart').getContext('2d');
+        modalRadarInstance = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['Internships', 'Projects', 'Skills', 'CGPA', 'Achievements'],
+                datasets: [{
+                    label: 'Profile',
+                    data: [Math.min(c.details.internships*20, 100), Math.min(c.details.projects*15, 100), Math.min(c.skills.length*5, 100), Math.min(c.details.cgpa*10, 100), 50],
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: '#0d6efd'
+                }]
+            },
+            options: { scales: { r: { suggestedMax: 100 } }, plugins: { legend: { display: false } }, maintainAspectRatio: false }
+        });
+
+        // Reset to first tab on open
+        const firstTabEl = document.querySelector('#myTab li:first-child button')
+        const firstTab = new bootstrap.Tab(firstTabEl)
+        firstTab.show()
+
+        new bootstrap.Modal(document.getElementById('candidateModal')).show();
+    }
+
+    function toggleRawText() {
+        const table = document.getElementById('resumeTableView');
+        const raw = document.getElementById('resumeRawView');
+        if (raw.style.display === 'none') {
+            raw.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            raw.style.display = 'none';
+            table.style.display = 'block';
+        }
+    }
+
+    function renderList(elementId, list, linkText) {
+        const el = document.getElementById(elementId);
+        el.style.display = 'none';
+        if(list && list.length > 0) {
+            el.innerHTML = list.map(item => `
+                <div class="detail-item">
+                    <strong>${item.title}</strong>
+                    ${item.link ? `<br><a href="${item.link}" target="_blank" class="text-primary text-decoration-none">🔗 ${linkText}</a>` : ''}
+                </div>
+            `).join('');
+        } else {
+            el.innerHTML = '<div class="text-muted fst-italic p-2">No details extracted.</div>';
+        }
+    }
+
+    function toggleDetails(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+    }
+
+    async function downloadReport() {
+        if (!currentData.length) return;
+        const response = await fetch('/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: currentData })
+        });
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = "Resume_Analysis_Report.xlsx";
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResumeRanker AI - Batch Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .container { max-width: 1400px; margin-top: 30px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .score-badge { font-weight: bold; font-size: 1.1em; }
+        .high-score { color: #27ae60; }
+        .med-score { color: #f39c12; }
+        .low-score { color: #c0392b; }
+        .chart-box { height: 350px; width: 100%; }
+        
+        /* Selection Styles */
+        .selected-row { background-color: #d4edda !important; transition: background-color 0.3s; }
+        .form-check-input:checked { background-color: #28a745; border-color: #28a745; }
+        .form-check-input { cursor: pointer; transform: scale(1.3); }
+
+        /* JD Section Style */
+        .jd-section { background-color: #e9ecef; border-left: 5px solid #0d6efd; }
+
+        /* Progress Bar Styling */
+        #progressContainer { display: none; margin-top: 20px; }
+        .progress { height: 25px; border-radius: 15px; }
+
+        /* Modal & List Styling */
+        .modal-header { background-color: #343a40; color: white; }
+        .skill-tag { display: inline-block; background: #e9ecef; color: #333; padding: 5px 10px; border-radius: 20px; margin: 3px; font-size: 0.9em; }
+        .candidate-link { cursor: pointer; color: #0d6efd; text-decoration: none; font-weight: bold; }
+        .candidate-link:hover { text-decoration: underline; }
+        .clickable-badge { cursor: pointer; transition: transform 0.2s; }
+        .clickable-badge:hover { transform: scale(1.1); }
+        .detail-list { display: none; background: #f8f9fa; padding: 10px; border-radius: 8px; margin-top: 5px; font-size: 0.9rem; }
+        .detail-item { margin-bottom: 5px; border-bottom: 1px solid #dee2e6; padding-bottom: 5px; }
+
+        /* Comparison Modal Styles */
+        .vs-badge { font-size: 2rem; font-weight: bold; color: #dc3545; }
+        .compare-col { border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; background: white; }
+        .winner-text { color: #27ae60; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">🚀 ResumeRanker AI <span class="badge bg-primary fs-6 align-middle">Batch Mode</span></h2>
+            <p class="text-muted mb-0">Automated Screening, Name Detection & Skill Analytics</p>
+        </div>
+        <div>
+            <a href="/custom" class="btn btn-outline-primary me-2">Custom Requirements Mode</a>
+        </div>
+    </div>
+
+    <div class="card p-4 jd-section mb-3">
+        <h5 class="fw-bold text-primary">📄 Match with Job Description (Optional)</h5>
+        <p class="text-muted small">Upload a JD (PDF/Docx) to prioritize candidates who match the specific job requirements.</p>
+        <input type="file" class="form-control" id="jdInput" accept=".pdf,.docx,.doc,.txt">
+    </div>
+
+    <div class="card p-4">
+        <h5 class="mb-3">📂 Batch Upload (Unlimited Files)</h5>
+        <div class="input-group input-group-lg">
+            <input type="file" class="form-control" id="fileInput" multiple accept=".pdf,.docx,.doc,.jpg,.png">
+            <button class="btn btn-primary px-5 fw-bold" id="startBtn" onclick="uploadFiles()">START ANALYSIS</button>
+        </div>
+        
+        <div id="progressContainer">
+            <p class="text-muted mb-1">Processing Candidates... <span id="progressText">0/0</span></p>
+            <div class="progress">
+                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultsArea" style="display:none;">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">📊 Batch Skill Distribution</h6>
+                    <div class="chart-box"><canvas id="skillChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6 class="fw-bold text-secondary">🎯 Candidate Quality Split</h6>
+                    <div class="chart-box"><canvas id="qualityChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">🏆 Candidate Leaderboard</h4>
+                <div>
+                    <span id="selectedCount" class="me-3 fw-bold text-success" style="display:none;">0 Selected</span>
+                    <button id="compareBtn" class="btn btn-warning text-dark me-2" onclick="compareCandidates()" style="display:none;">⚔️ Compare (2)</button>
+                    <button id="sendEmailBtn" class="btn btn-primary" onclick="sendEmails()" style="display:none;">📧 Send Interview Invites</button>
+                    <button class="btn btn-success ms-2" onclick="downloadReport()">⬇ Download Report</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 5%;">Select</th>
+                            <th>Rank</th>
+                            <th>Score</th>
+                            <th>Candidate Name</th>
+                            <th>Email / Contact</th>
+                            <th>Key Skills Detected</th>
+                            <th>Experience Stats</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="candidateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">👤 Candidate Report Card</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6 border-end">
+                        <h3 id="modalName" class="fw-bold">Name</h3>
+                        <p id="modalEmail" class="text-muted mb-1">Email</p>
+                        <p id="modalPhone" class="text-muted">Phone</p>
+                        <h2 id="modalScore" class="display-4 fw-bold text-primary">0</h2>
+                        <span class="text-muted">AI Relevance Score</span>
+                        <div class="mt-4" style="height: 250px;">
+                            <canvas id="modalRadarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="fw-bold">🛠 Detected Skills</h6>
+                        <div id="modalSkills" class="mb-4"></div>
+                        <h6 class="fw-bold">📄 Profile Breakdown</h6>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('internshipList')">
+                                    <span>Internships Detected</span>
+                                    <span id="modalInternships" class="badge bg-primary rounded-pill">0</span>
+                                </div>
+                                <div id="internshipList" class="detail-list"></div>
+                            </li>
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('projectList')">
+                                    <span>Projects Detected</span>
+                                    <span id="modalProjects" class="badge bg-primary rounded-pill">0</span>
+                                </div>
+                                <div id="projectList" class="detail-list"></div>
+                            </li>
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center clickable-badge" onclick="toggleDetails('questionList')">
+                                    <span>🤖 AI Interview Questions</span>
+                                    <span class="badge bg-warning text-dark rounded-pill">View</span>
+                                </div>
+                                <div id="questionList" class="detail-list" style="background-color: #fff3cd;"></div>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                CGPA Extracted <span id="modalCGPA" class="fw-bold">0.0</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="compareModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content bg-light">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">⚔️ Candidate Face-Off</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row align-items-center">
+                    <div class="col-md-5">
+                        <div class="compare-col shadow-sm" id="compA">
+                            </div>
+                    </div>
+                    
+                    <div class="col-md-2 text-center">
+                        <span class="vs-badge">VS</span>
+                    </div>
+                    
+                    <div class="col-md-5">
+                        <div class="compare-col shadow-sm" id="compB">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    let skillChartInstance = null;
+    let qualityChartInstance = null;
+    let modalRadarInstance = null;
+    let currentData = [];
+    let selectedCandidates = new Set();
+    
+    async function uploadFiles() {
+        const input = document.getElementById('fileInput');
+        const jdInput = document.getElementById('jdInput'); 
+        
+        const files = Array.from(input.files);
+        const jdFile = jdInput.files[0]; 
+
+        if (files.length === 0) { alert("Please select files first!"); return; }
+
+        currentData = [];
+        selectedCandidates.clear();
+        updateSelectionUI();
+        document.getElementById('tableBody').innerHTML = '';
+        document.getElementById('resultsArea').style.display = 'none';
+        document.getElementById('progressContainer').style.display = 'block';
+        document.getElementById('startBtn').disabled = true;
+
+        const BATCH_SIZE = 5; 
+        let processedCount = 0;
+        
+        for (let i = 0; i < files.length; i += BATCH_SIZE) {
+            const chunk = files.slice(i, i + BATCH_SIZE);
+            const formData = new FormData();
+            
+            chunk.forEach(file => formData.append('files', file));
+            if (jdFile) formData.append('jd_file', jdFile);
+            
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    currentData = [...currentData, ...result.data];
+                    updateTable();
+                    updateCharts();
+                    document.getElementById('resultsArea').style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Batch error:", error);
+            }
+
+            processedCount += chunk.length;
+            const percentage = Math.round((processedCount / files.length) * 100);
+            document.getElementById('progressBar').style.width = percentage + "%";
+            document.getElementById('progressText').innerText = `${Math.min(processedCount, files.length)}/${files.length}`;
+        }
+
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('progressBar').classList.remove('progress-bar-animated');
+        document.getElementById('progressBar').innerText = "Analysis Complete";
+    }
+
+    function toggleSelection(index, checkbox) {
+        const row = document.getElementById(`row-${index}`);
+        
+        if (checkbox.checked) {
+            row.classList.add('selected-row');
+            selectedCandidates.add(index);
+        } else {
+            row.classList.remove('selected-row');
+            selectedCandidates.delete(index);
+        }
+        updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+        const count = selectedCandidates.size;
+        const countSpan = document.getElementById('selectedCount');
+        const emailBtn = document.getElementById('sendEmailBtn');
+        const compareBtn = document.getElementById('compareBtn');
+        
+        if (count > 0) {
+            countSpan.style.display = 'inline';
+            countSpan.innerText = `${count} Selected`;
+            emailBtn.style.display = 'inline-block';
+        } else {
+            countSpan.style.display = 'none';
+            emailBtn.style.display = 'none';
+        }
+
+        // Show Compare Button ONLY if exactly 2 are selected
+        if (count === 2) {
+            compareBtn.style.display = 'inline-block';
+        } else {
+            compareBtn.style.display = 'none';
+        }
+    }
+
+    // --- NEW: COMPARISON LOGIC ---
+    function compareCandidates() {
+        const indices = Array.from(selectedCandidates);
+        if (indices.length !== 2) return;
+
+        const c1 = currentData[indices[0]];
+        const c2 = currentData[indices[1]];
+
+        // Helper to render a card
+        const renderCard = (c, isWinner) => `
+            <h3 class="text-center ${isWinner ? 'winner-text' : ''}">${c.name}</h3>
+            <p class="text-center text-muted small">${c.email}</p>
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="fw-bold">Total Score</span>
+                <span class="badge ${isWinner ? 'bg-success' : 'bg-secondary'} fs-5">${c.score}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Internships</span>
+                <span class="fw-bold">${c.details.internships}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Projects</span>
+                <span class="fw-bold">${c.details.projects}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span>CGPA</span>
+                <span class="fw-bold">${c.details.cgpa}</span>
+            </div>
+            <div class="mb-2">
+                <span class="fw-bold">Top Skills:</span><br>
+                ${c.skills.slice(0, 5).map(s => `<span class="badge bg-light text-dark border me-1">${s}</span>`).join('')}
+            </div>
+            ${c.github_stats ? `
+            <div class="alert alert-info py-1 mt-3">
+                <small>🐙 GitHub: ${c.github_stats.repos} Repos | ${c.github_stats.followers} Followers</small>
+            </div>` : ''}
+        `;
+
+        document.getElementById('compA').innerHTML = renderCard(c1, c1.score >= c2.score);
+        document.getElementById('compB').innerHTML = renderCard(c2, c2.score > c1.score);
+
+        new bootstrap.Modal(document.getElementById('compareModal')).show();
+    }
+
+    async function sendEmails() {
+        const recipients = Array.from(selectedCandidates).map(idx => ({
+            name: currentData[idx].name,
+            email: currentData[idx].email
+        }));
+
+        if(!confirm(`Send interview invitation emails to ${recipients.length} candidates?`)) return;
+
+        const btn = document.getElementById('sendEmailBtn');
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = "Sending...";
+
+        try {
+            const response = await fetch('/send_emails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ candidates: recipients })
+            });
+            const result = await response.json();
+            
+            if(result.status === 'success') {
+                alert(`Successfully sent ${result.sent_count} emails!`);
+            } else {
+                alert("Error sending emails: " + result.message);
+            }
+        } catch (e) {
+            alert("Failed to connect to server.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = originalText;
+        }
+    }
+
+    function updateTable() {
+        const tbody = document.getElementById('tableBody');
+        currentData.sort((a, b) => b.score - a.score);
+        
+        tbody.innerHTML = ''; 
+        currentData.forEach((c, index) => {
+            c.rank = index + 1;
+            let scoreClass = c.score > 70 ? 'high-score' : (c.score > 40 ? 'med-score' : 'low-score');
+            let displayName = c.name !== "Unknown Candidate" ? c.name : c.filename;
+            let isChecked = selectedCandidates.has(index) ? 'checked' : '';
+            let rowClass = selectedCandidates.has(index) ? 'selected-row' : '';
+            
+            // GitHub Badge Logic
+            let gitBadge = '';
+            if (c.github_stats) {
+                if (c.github_stats.repos > 20) {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-danger text-decoration-none" title="${c.github_stats.repos} Repos, ${c.github_stats.followers} Followers">🔥 Active Coder</a>`;
+                } else {
+                    gitBadge = `<a href="${c.github_stats.url}" target="_blank" class="badge bg-dark text-decoration-none" title="${c.github_stats.repos} Repos, ${c.github_stats.followers} Followers">🐙 GitHub</a>`;
+                }
+            }
+
+            const row = `
+                <tr id="row-${index}" class="${rowClass}">
+                    <td class="text-center">
+                        <input class="form-check-input" type="checkbox" onchange="toggleSelection(${index}, this)" ${isChecked}>
+                    </td>
+                    <td><span class="badge bg-dark">#${c.rank}</span></td>
+                    <td class="score-badge ${scoreClass}">${c.score}</td>
+                    <td>
+                        <a onclick="openModal(${index})" class="candidate-link">${displayName}</a>
+                        ${gitBadge}
+                        <br><small class="text-muted" style="font-size:0.75em">${c.filename}</small>
+                    </td>
+                    <td><small>${c.email}</small><br><small class="text-muted">${c.phone}</small></td>
+                    <td><small>${c.skills.slice(0, 5).join(", ")}</small></td>
+                    <td>
+                        <span class="badge bg-light text-dark border">Interns: ${c.details.internships}</span>
+                        <span class="badge bg-light text-dark border">Projs: ${c.details.projects}</span>
+                    </td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        });
+    }
+
+    function updateCharts() {
+        const allSkills = currentData.flatMap(d => d.skills);
+        const skillCounts = {};
+        allSkills.forEach(s => { skillCounts[s] = (skillCounts[s] || 0) + 1; });
+        const sortedSkills = Object.entries(skillCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        
+        if (skillChartInstance) skillChartInstance.destroy();
+        skillChartInstance = new Chart(document.getElementById('skillChart'), {
+            type: 'bar',
+            data: {
+                labels: sortedSkills.map(s => s[0]),
+                datasets: [{ label: 'Candidates', data: sortedSkills.map(s => s[1]), backgroundColor: 'rgba(54, 162, 235, 0.7)' }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+
+        let high = currentData.filter(d => d.score > 70).length;
+        let med = currentData.filter(d => d.score > 40 && d.score <= 70).length;
+        let low = currentData.filter(d => d.score <= 40).length;
+
+        if (qualityChartInstance) qualityChartInstance.destroy();
+        qualityChartInstance = new Chart(document.getElementById('qualityChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['High (>70)', 'Mid (40-70)', 'Low (<40)'],
+                datasets: [{ data: [high, med, low], backgroundColor: ['#27ae60', '#f39c12', '#c0392b'] }]
+            },
+            options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function openModal(index) {
+        const c = currentData[index];
+        document.getElementById('modalName').innerText = c.name;
+        document.getElementById('modalEmail').innerText = c.email;
+        document.getElementById('modalPhone').innerText = c.phone;
+        document.getElementById('modalScore').innerText = c.score;
+        document.getElementById('modalInternships').innerText = c.details.internships;
+        document.getElementById('modalProjects').innerText = c.details.projects;
+        document.getElementById('modalCGPA').innerText = c.details.cgpa;
+
+        const skillContainer = document.getElementById('modalSkills');
+        skillContainer.innerHTML = c.skills.length ? c.skills.map(s => `<span class="skill-tag">${s}</span>`).join('') : '<span class="text-muted">No specific skills detected.</span>';
+
+        renderList('internshipList', c.internship_list, 'Certificate/Link');
+        renderList('projectList', c.project_list, 'Project Link');
+
+        // Populate AI Questions
+        const qList = document.getElementById('questionList');
+        qList.style.display = 'none'; 
+        if (c.interview_questions && c.interview_questions.length > 0) {
+            qList.innerHTML = c.interview_questions.map((q, i) => `
+                <div class="detail-item">
+                    <strong>Q${i+1}:</strong> ${q}
+                </div>
+            `).join('');
+        } else {
+            qList.innerHTML = '<div class="text-muted p-2">No specific questions generated.</div>';
+        }
+
+        if (modalRadarInstance) modalRadarInstance.destroy();
+        const ctx = document.getElementById('modalRadarChart').getContext('2d');
+        modalRadarInstance = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['Internships', 'Projects', 'Skills', 'CGPA', 'Achievements'],
+                datasets: [{
+                    label: 'Profile',
+                    data: [Math.min(c.details.internships*20, 100), Math.min(c.details.projects*15, 100), Math.min(c.skills.length*5, 100), Math.min(c.details.cgpa*10, 100), 50],
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: '#0d6efd'
+                }]
+            },
+            options: { scales: { r: { suggestedMax: 100 } }, plugins: { legend: { display: false } }, maintainAspectRatio: false }
+        });
+
+        new bootstrap.Modal(document.getElementById('candidateModal')).show();
+    }
+
+    function renderList(elementId, list, linkText) {
+        const el = document.getElementById(elementId);
+        el.style.display = 'none';
+        if(list && list.length > 0) {
+            el.innerHTML = list.map(item => `
+                <div class="detail-item">
+                    <strong>${item.title}</strong>
+                    ${item.link ? `<br><a href="${item.link}" target="_blank" class="text-primary text-decoration-none">🔗 ${linkText}</a>` : ''}
+                </div>
+            `).join('');
+        } else {
+            el.innerHTML = '<div class="text-muted fst-italic p-2">No details extracted.</div>';
+        }
+    }
+
+    function toggleDetails(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'block' : 'none';
+    }
+
+    async function downloadReport() {
+        if (!currentData.length) return;
+        const response = await fetch('/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: currentData })
+        });
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = "Resume_Analysis_Report.xlsx";
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+</script>
+
+</body>
+</html>
+
+ --> -->
